@@ -2,7 +2,7 @@
 # ╔══════════════════════════════════════════════╗
 # ║  NEXORA PRIVATE 🔥  — Setup                  ║
 # ╚══════════════════════════════════════════════╝
-# bash <(curl -fsSL https://raw.githubusercontent.com/galaxyopexe/Nexora/refs/heads/main/nexora.sh)
+# bash <(curl -fsSL https://raw.githubusercontent.com/YOUR_USER/YOUR_REPO/main/nexora.sh)
 
 set -u
 
@@ -99,69 +99,63 @@ MODULES=(
   "OpenCode|AI coding agent|opencode"
 )
 
-# ───────────── Option 1: Install a tool ─────────────
-do_install() {
-  echo -e "\n${B}${PUR}━━ Install ━━${R}\n"
-  local i=1 keys=()
-  for m in "${MODULES[@]}"; do
-    IFS='|' read -r name desc key <<<"$m"
-    st="${D}not installed${R}"; "is_$key" && st="${GRN}installed${R}"
-    printf "   ${ORG}[%d]${R} ${B}%-12s${R} ${D}%s${R}  %s\n" "$i" "$name" "$desc" "$st"
-    keys+=("$key"); ((i++))
-  done
-  printf "   ${ORG}[A]${R} Install all\n\n"
-  read -rp "  ${PUR}➜${R} Number or name: " c
-  c="${c,,}"
-  case "$c" in
-    a) for k in "${keys[@]}"; do "install_$k"; done ;;
-    ''|0) err "Nothing selected" ;;
-    *[!0-9]*) declare -F "install_$c" >/dev/null && "install_$c" || err "'$c' is not in my list" ;;
-    *) [ -n "${keys[$((c-1))]:-}" ] && "install_${keys[$((c-1))]}" || err "Invalid choice" ;;
-  esac
-}
-
-# ───────────── Option 2: Delete (auto detect) ─────────────
-do_delete() {
-  echo -e "\n${B}${PUR}━━ Delete / Remove ━━${R}"
-  echo -e "  ${D}Scanning your system...${R}\n"
-  local i=1 found=() keys=()
-  for m in "${MODULES[@]}"; do
-    IFS='|' read -r name _ key <<<"$m"
-    if "is_$key"; then
-      printf "   ${ORG}[%d]${R} %-12s ${GRN}installed${R}\n" "$i" "$name"
-      found+=("$name"); keys+=("$key"); ((i++))
-    else
-      printf "   ${D}[-] %-12s not installed${R}\n" "$name"
-    fi
-  done
-  if [ ${#keys[@]} -eq 0 ]; then warn "Nothing to delete."; return 0; fi
-  printf "   ${ORG}[A]${R} Delete all installed\n\n"
-  read -rp "  ${PUR}➜${R} Choice: " c
-  case "${c,,}" in
-    a) for k in "${keys[@]}"; do "remove_$k"; done ;;
-    ''|*[!0-9]*) err "Invalid choice" ;;
-    *) [ -n "${keys[$((c-1))]:-}" ] && "remove_${keys[$((c-1))]}" || err "Invalid choice" ;;
-  esac
+# ───────────── Tool screen ─────────────
+tool_screen() { # tool_screen <name> <desc> <key>
+  local name=$1 desc=$2 key=$3
+  banner
+  echo -e "  ${B}${PUR}$name${R} ${D}- $desc${R}\n"
+  if "is_$key"; then
+    ok "$name is already installed on your system."
+    echo -e "\n   ${ORG}[1]${R} Delete it"
+    echo -e "   ${ORG}[2]${R} Reinstall it"
+    echo -e "   ${ORG}[B]${R} Back\n"
+    read -rp "  ${PUR}➜${R} Choice: " c
+    case "${c,,}" in
+      1) "remove_$key" ;;
+      2) "remove_$key"; "install_$key" ;;
+      *) return 2 ;;
+    esac
+  else
+    warn "$name is not installed on your system."
+    echo -e "\n   ${ORG}[1]${R} Install it with Nexora"
+    echo -e "   ${ORG}[B]${R} Back\n"
+    read -rp "  ${PUR}➜${R} Choice: " c
+    case "${c,,}" in
+      1) "install_$key" ;;
+      *) return 2 ;;
+    esac
+  fi
+  return 0
 }
 
 # ───────────── Main ─────────────
 main() {
-  banner
-  echo -e "  ${B}What do you want to do?${R}\n"
-  echo -e "   ${ORG}[1]${R} ${B}Install${R}  ${D}pick a tool${R}"
-  echo -e "   ${ORG}[2]${R} ${B}Delete${R}   ${D}auto detect installed / not installed${R}"
-  echo -e "   ${ORG}[Q]${R} Quit\n"
-  read -rp "  ${PUR}➜${R} Choice: " opt
-  case "${opt,,}" in
-    1) do_install; clean_log
-       echo -e "\n  ${GRN}${B}Done 🔥${R} ${D}Log: $LOG${R}"
-       echo -e "  ${CYN}◆${R} Opening fresh shell, no need to source anything...\n"
-       sleep 1; exec "${SHELL:-/bin/bash}" -l ;;
-    2) do_delete; clean_log
-       echo -e "\n  ${GRN}${B}Done 🔥${R}\n"
-       exec "${SHELL:-/bin/bash}" -l ;;
-    *) exit 0 ;;
-  esac
+  while true; do
+    banner
+    echo -e "  ${B}Select a tool:${R}\n"
+    local i=1
+    for m in "${MODULES[@]}"; do
+      IFS='|' read -r name desc key <<<"$m"
+      st="${D}not installed${R}"; "is_$key" && st="${GRN}installed${R}"
+      printf "   ${ORG}[%d]${R} ${B}%-12s${R} ${D}%-22s${R} %s\n" "$i" "$name" "$desc" "$st"
+      ((i++))
+    done
+    printf "   ${ORG}[Q]${R} Quit\n\n"
+    read -rp "  ${PUR}➜${R} Choice: " opt
+    case "${opt,,}" in
+      q) exit 0 ;;
+      ''|*[!0-9]*) continue ;;
+    esac
+    m="${MODULES[$((opt-1))]:-}"; [ -z "$m" ] && continue
+    IFS='|' read -r name desc key <<<"$m"
+    tool_screen "$name" "$desc" "$key"
+    if [ $? -eq 0 ]; then
+      clean_log
+      echo -e "\n  ${GRN}${B}Done 🔥${R} ${D}Log: $LOG${R}"
+      echo -e "  ${CYN}◆${R} Opening fresh shell, no need to source anything...\n"
+      sleep 1; exec "${SHELL:-/bin/bash}" -l
+    fi
+  done
 }
 
 main
