@@ -2,7 +2,7 @@
 # ╔══════════════════════════════════════════════╗
 # ║  NEXORA PRIVATE 🔥  — Setup                  ║
 # ╚══════════════════════════════════════════════╝
-# bash <(curl -fsSL https://raw.githubusercontent.com/YOUR_USER/YOUR_REPO/main/nexora.sh)
+# bash <(curl -fsSL https://raw.githubusercontent.com/galaxyopexe/Nexora/refs/heads/main/nexora.sh)
 
 set -u
 
