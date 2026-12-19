@@ -67,17 +67,6 @@ expose_bin() { # expose_bin <name> <dir>
   fi
 }
 
-# ───────────── Package manager (for any package name) ─────────────
-pm_install() {
-  local p=$1
-  if   have apt-get; then run "apt install $p" $SUDO apt-get install -y "$p"
-  elif have dnf;     then run "dnf install $p" $SUDO dnf install -y "$p"
-  elif have pacman;  then run "pacman install $p" $SUDO pacman -S --noconfirm "$p"
-  elif have brew;    then run "brew install $p" brew install "$p"
-  elif have apk;     then run "apk add $p" $SUDO apk add "$p"
-  else err "No package manager found"; return 1; fi
-}
-
 # ───────────── Modules ─────────────
 # Each tool needs:  is_<name>   install_<name>   remove_<name>
 is_opencode() { have opencode || [ -x "$HOME/.opencode/bin/opencode" ]; }
@@ -110,15 +99,25 @@ MODULES=(
   "OpenCode|AI coding agent|opencode"
 )
 
-# ───────────── Option 1: Install by package name ─────────────
+# ───────────── Option 1: Install a tool ─────────────
 do_install() {
-  echo -e "\n${B}${PUR}━━ Install package ━━${R}"
-  echo -e "  ${D}Known: $(for m in "${MODULES[@]}"; do IFS='|' read -r n _ _ <<<"$m"; printf '%s ' "${n,,}"; done)${R}"
-  echo -e "  ${D}Or type any package name (apt / dnf / pacman / brew)${R}\n"
-  read -rp "  ${PUR}➜${R} Package name: " pkg
-  pkg="${pkg,,}"; [ -z "$pkg" ] && { err "No name given"; return 1; }
-  if declare -F "install_$pkg" >/dev/null; then "install_$pkg"
-  else pm_install "$pkg"; fi
+  echo -e "\n${B}${PUR}━━ Install ━━${R}\n"
+  local i=1 keys=()
+  for m in "${MODULES[@]}"; do
+    IFS='|' read -r name desc key <<<"$m"
+    st="${D}not installed${R}"; "is_$key" && st="${GRN}installed${R}"
+    printf "   ${ORG}[%d]${R} ${B}%-12s${R} ${D}%s${R}  %s\n" "$i" "$name" "$desc" "$st"
+    keys+=("$key"); ((i++))
+  done
+  printf "   ${ORG}[A]${R} Install all\n\n"
+  read -rp "  ${PUR}➜${R} Number or name: " c
+  c="${c,,}"
+  case "$c" in
+    a) for k in "${keys[@]}"; do "install_$k"; done ;;
+    ''|0) err "Nothing selected" ;;
+    *[!0-9]*) declare -F "install_$c" >/dev/null && "install_$c" || err "'$c' is not in my list" ;;
+    *) [ -n "${keys[$((c-1))]:-}" ] && "install_${keys[$((c-1))]}" || err "Invalid choice" ;;
+  esac
 }
 
 # ───────────── Option 2: Delete (auto detect) ─────────────
@@ -149,7 +148,7 @@ do_delete() {
 main() {
   banner
   echo -e "  ${B}What do you want to do?${R}\n"
-  echo -e "   ${ORG}[1]${R} ${B}Install${R}  ${D}type package name${R}"
+  echo -e "   ${ORG}[1]${R} ${B}Install${R}  ${D}pick a tool${R}"
   echo -e "   ${ORG}[2]${R} ${B}Delete${R}   ${D}auto detect installed / not installed${R}"
   echo -e "   ${ORG}[Q]${R} Quit\n"
   read -rp "  ${PUR}➜${R} Choice: " opt
